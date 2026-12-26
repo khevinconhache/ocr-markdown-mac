@@ -1,0 +1,4 @@
+flask>=3.0
+markitdown[pdf,docx,xlsx,xls,pptx]==0.1.7
+replicate
+pymupdf

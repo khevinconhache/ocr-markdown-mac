@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Convertir a Markdown</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%235a1730'/><text x='16' y='22' font-size='15' text-anchor='middle' fill='%23c4a265' font-family='Georgia,serif' font-weight='bold'>M</text></svg>" />
+<style>
+  :root {
+    --bg: #faf8f5;
+    --card: #ffffff;
+    --ink: #211a1d;
+    --muted: #8a7f82;
+    --line: #ece6e0;
+    --wine: #5a1730;
+    --wine-dark: #3a0b1f;
+    --wine-soft: #f3e9ec;
+    --gold: #c4a265;
+    --gold-soft: #f7efdd;
+    --green: #2f7d5b;
+    --red: #b23a48;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(58,11,31,.04), 0 8px 30px rgba(58,11,31,.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+    min-height: 100vh;
+    padding: 40px 20px 80px;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+
+  /* Header */
+  header { text-align: center; margin-bottom: 34px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--wine); background: var(--wine-soft);
+    padding: 6px 14px; border-radius: 999px; font-weight: 600;
+    margin-bottom: 18px;
+  }
+  .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 38px; font-weight: 600; letter-spacing: -.01em;
+    color: var(--wine-dark); margin-bottom: 8px;
+  }
+  h1 .gc { color: var(--gold); }
+  .sub { color: var(--muted); font-size: 16px; max-width: 480px; margin: 0 auto; }
+
+  /* Drop zone */
+  .drop {
+    background: var(--card);
+    border: 2px dashed var(--line);
+    border-radius: var(--radius);
+    padding: 50px 30px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .18s ease, background .18s ease, transform .18s ease;
+    box-shadow: var(--shadow);
+  }
+  .drop:hover { border-color: var(--gold); }
+  .drop.drag {
+    border-color: var(--wine);
+    background: var(--wine-soft);
+    transform: scale(1.005);
+  }
+  .drop .icon {
+    width: 56px; height: 56px; margin: 0 auto 16px;
+    display: grid; place-items: center;
+    background: var(--wine-soft); border-radius: 14px; color: var(--wine);
+  }
+  .drop h2 { font-size: 19px; font-weight: 600; margin-bottom: 6px; color: var(--ink); }
+  .drop p { color: var(--muted); font-size: 14px; }
+  .drop .formats { margin-top: 14px; font-size: 12px; color: var(--muted); opacity: .85; }
+  input[type=file] { display: none; }
+
+  /* Results */
+  .results { margin-top: 26px; display: flex; flex-direction: column; gap: 12px; }
+  .file {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+    animation: pop .25s ease;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .file-top { display: flex; align-items: center; gap: 12px; }
+  .file-ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--gold-soft); color: var(--wine-dark); flex-shrink: 0; font-weight: 700; font-size: 12px; text-transform: uppercase; }
+  .file-meta { flex: 1; min-width: 0; }
+  .file-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-status { font-size: 13px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 7px; }
+  .file-status.ok { color: var(--green); }
+  .file-status.err { color: var(--red); }
+  .spin { width: 13px; height: 13px; border: 2px solid var(--line); border-top-color: var(--wine); border-radius: 50%; animation: rot .7s linear infinite; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+
+  .file-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-size: 13.5px; font-weight: 600;
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 8px 14px; border-radius: 9px; cursor: pointer;
+    transition: all .15s ease; display: inline-flex; align-items: center; gap: 7px;
+  }
+  .btn:hover { border-color: var(--wine); color: var(--wine); }
+  .btn.primary { background: var(--wine); color: #fff; border-color: var(--wine); }
+  .btn.primary:hover { background: var(--wine-dark); color: #fff; }
+  .btn svg { width: 15px; height: 15px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  .preview { margin-top: 14px; display: none; }
+  .preview.open { display: block; }
+  .preview pre {
+    background: #fbf8f4; border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12.5px; line-height: 1.55; color: #3a3a3a;
+    max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .err-detail { margin-top: 8px; font-size: 12.5px; color: var(--red); background: #fdf0f1; border: 1px solid #f3d6da; border-radius: 9px; padding: 10px 12px; }
+
+  .bulk { margin-top: 18px; display: none; justify-content: center; gap: 10px; }
+  .bulk.show { display: flex; }
+
+  /* Advanced */
+  .adv { margin-top: 30px; border-top: 1px solid var(--line); padding-top: 18px; }
+  .adv summary {
+    cursor: pointer; font-size: 14px; color: var(--muted); font-weight: 600;
+    list-style: none; display: flex; align-items: center; gap: 8px; user-select: none;
+  }
+  .adv summary::-webkit-details-marker { display: none; }
+  .adv summary .chev { transition: transform .2s ease; }
+  .adv[open] summary .chev { transform: rotate(90deg); }
+  .adv-body { margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); }
+  .adv-body p { font-size: 13.5px; color: var(--muted); margin-bottom: 14px; }
+  .adv-body .ok-note { color: var(--green); font-weight: 600; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .field input {
+    width: 100%; font: inherit; font-size: 14px; padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink);
+  }
+  .field input:focus { outline: none; border-color: var(--wine); }
+  .save-row { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+  .save-msg { font-size: 13px; color: var(--green); opacity: 0; transition: opacity .2s; }
+  .save-msg.show { opacity: 1; }
+  .field .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .field .hint a { color: var(--wine); }
+  .model-note { font-size: 13px; color: var(--ink); background: var(--gold-soft); border: 1px solid #ecdcb8; border-radius: 9px; padding: 10px 12px; margin-bottom: 14px; }
+  .ocr-tag { color: var(--wine); font-weight: 600; }
+  .check-row { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--ink); margin-bottom: 14px; cursor: pointer; line-height: 1.45; }
+  .check-row input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--wine); flex-shrink: 0; }
+  .bar { display: none; height: 8px; background: var(--line); border-radius: 6px; margin-top: 12px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--wine), var(--gold)); border-radius: 6px; transition: width .4s ease; }
+
+  footer { text-align: center; margin-top: 36px; font-size: 12.5px; color: var(--muted); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="badge"><span class="dot"></span> Corre en tu Mac</div>
+      <h1>Convertir a <span class="gc">Markdown</span></h1>
+      <p class="sub">Convierte PDF, Word, Excel, PowerPoint, imágenes y más a un archivo Markdown (<code>.md</code>) listo para usar.</p>
+    </header>
+
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Soltar o elegir archivos">
+      <div class="icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+        </svg>
+      </div>
+      <h2>Arrastra tus archivos aquí</h2>
+      <p>o haz clic para elegirlos desde tu Mac</p>
+      <div class="formats">PDF · Word · Excel · PowerPoint · Imágenes · HTML · CSV · JSON · ZIP · EPUB</div>
+    </div>
+    <input type="file" id="picker" multiple />
+
+    <div class="results" id="results"></div>
+
+    <div class="bulk" id="bulk">
+      <button class="btn primary" id="downloadAll">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+        Descargar todos los .md
+      </button>
+      <button class="btn" id="clearAll">Limpiar lista</button>
+    </div>
+
+    <details class="adv" id="adv">
+      <summary>
+        <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        Ajustes avanzados — leer documentos escaneados (OCR)
+      </summary>
+      <div class="adv-body">
+        <p id="advIntro">
+          Los documentos digitales (Word, Excel, PDF con texto que se puede seleccionar) se convierten <strong>gratis y sin configuración</strong>.
+          Para leer <strong>imágenes y PDFs escaneados</strong> (donde el texto es una foto), pega tu <strong>token de Replicate</strong>: usa tus créditos de Replicate y solo se cobra cuando conviertes ese tipo de archivos.
+        </p>
+        <div class="field">
+          <label for="repToken">Token de Replicate (opcional)</label>
+          <input type="password" id="repToken" placeholder="r8_..." autocomplete="off" />
+          <div class="hint">Lo encuentras en <a href="https://replicate.com/account/api-tokens" target="_blank" rel="noopener">replicate.com/account/api-tokens</a></div>
+        </div>
+        <div class="model-note">Modelo de OCR: <strong>Marker</strong> (modo rápido) — procesa el documento completo de una sola vez, ideal para documentos largos. Económico (fracciones de centavo por página) y preciso con títulos, listas y tablas.</div>
+        <label class="check-row">
+          <input type="checkbox" id="forceOcr" />
+          <span><strong>Precisión máxima (recomendado)</strong> — lee CADA folio como imagen con OCR, ignorando el texto incrustado del PDF (que en escaneos suele venir dañado: texto pegado, símbolos raros, folios escaneados vacíos). Usa créditos por cada folio.</span>
+        </label>
+        <div class="save-row">
+          <button class="btn primary" id="saveSettings">Guardar</button>
+          <button class="btn" id="clearKey">Quitar token</button>
+          <span class="save-msg" id="saveMsg">Guardado ✓</span>
+        </div>
+      </div>
+    </details>
+
+    <footer>La conversión directa ocurre en tu Mac; el OCR con token envía el archivo a Replicate. Para cerrar la app, cierra la ventana de Terminal.</footer>
+  </div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const drop = $("#drop");
+const picker = $("#picker");
+const results = $("#results");
+const bulk = $("#bulk");
+
+let queue = [];        // {file, card, done, markdown, out}
+let processing = false;
+
+// ---- Drag & drop ----
+["dragenter", "dragover"].forEach(e =>
+  drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("drag"); }));
+["dragleave", "drop"].forEach(e =>
+  drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove("drag"); }));
+drop.addEventListener("drop", (ev) => addFiles(ev.dataTransfer.files));
+drop.addEventListener("click", () => picker.click());
+drop.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); picker.click(); } });
+picker.addEventListener("change", () => { addFiles(picker.files); picker.value = ""; });
+
+function ext(name) { const p = name.split("."); return p.length > 1 ? p.pop().slice(0, 4) : "?"; }
+function esc(s) { return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+
+function addFiles(fileList) {
+  for (const file of fileList) {
+    const card = document.createElement("div");
+    card.className = "file";
+    card.innerHTML = `
+      <div class="file-top">
+        <div class="file-ic">${esc(ext(file.name))}</div>
+        <div class="file-meta">
+          <div class="file-name">${esc(file.name)}</div>
+          <div class="file-status"><span class="spin"></span> En cola…</div>
+        </div>
+      </div>
+      <div class="bar"><div class="bar-fill"></div></div>
+      <div class="file-actions hidden"></div>
+      <div class="preview"><pre></pre></div>`;
+    results.appendChild(card);
+    queue.push({ file, card, done: false });
+  }
+  processQueue();
+}
+
+async function processQueue() {
+  if (processing) return;
+  processing = true;
+  for (const item of queue) {
+    if (item.done || item.started) continue;
+    item.started = true;
+    await convertOne(item);
+  }
+  processing = false;
+  updateBulk();
+}
+
+function uploadFile(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append("files", file, file.name);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/convert");
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try { resolve(JSON.parse(xhr.responseText)); }
+        catch (err) { reject(new Error("El servidor devolvió una respuesta inválida.")); }
+      } else if (xhr.status === 413) {
+        reject(new Error("El archivo es demasiado grande para subirlo."));
+      } else {
+        reject(new Error(`El servidor respondió con un error (${xhr.status || "sin conexión"}).`));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Se interrumpió la conexión durante la subida."));
+    xhr.send(fd);
+  });
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function pollProgress(jobId, onUpdate) {
+  while (true) {
+    let d = null;
+    try {
+      const r = await fetch(`/api/progress/${jobId}`);
+      d = await r.json();
+    } catch (e) {
+      await sleep(2000);   // un fallo puntual de red: reintentar
+      continue;
+    }
+    if (d.status === "done") return d.result;
+    if (d.status === "error") throw new Error(d.error || "No se pudo convertir.");
+    onUpdate(d);
+    await sleep(1500);
+  }
+}
+
+async function convertOne(item) {
+  const status = item.card.querySelector(".file-status");
+  const bar = item.card.querySelector(".bar");
+  const fill = item.card.querySelector(".bar-fill");
+  status.className = "file-status";
+  status.innerHTML = `<span class="spin"></span> Subiendo… 0%`;
+  try {
+    const up = await uploadFile(item.file, (ratio) => {
+      const pct = Math.round(ratio * 100);
+      status.innerHTML = pct < 100
+        ? `<span class="spin"></span> Subiendo… ${pct}%`
+        : `<span class="spin"></span> Preparando…`;
+    });
+    if (!up || !up.job_id) throw new Error(up && up.error ? up.error : "El servidor no inició la conversión.");
+
+    const res = await pollProgress(up.job_id, (d) => {
+      if (d.total > 1) {
+        const pct = Math.round((d.done / d.total) * 100);
+        bar.style.display = "block";
+        fill.style.width = pct + "%";
+        status.innerHTML = `<span class="spin"></span> Leyendo folios… ${d.done.toLocaleString("es")} / ${d.total.toLocaleString("es")} (${pct}%)`;
+      } else {
+        status.innerHTML = `<span class="spin"></span> Convirtiendo…`;
+      }
+    });
+
+    bar.style.display = "none";
+    if (res && res.ok) {
+      item.done = true;
+      item.markdown = res.markdown;
+      item.out = res.out;
+      renderSuccess(item, res);
+    } else {
+      renderError(item, (res && res.error) || "No se pudo convertir.");
+    }
+  } catch (e) {
+    bar.style.display = "none";
+    renderError(item, e.message);
+  }
+}
+
+function renderSuccess(item, res) {
+  const status = item.card.querySelector(".file-status");
+  const chars = (res.markdown || "").length;
+  status.className = "file-status ok";
+  const tag = res.method && res.method.indexOf("OCR") === 0
+    ? ` · <span class="ocr-tag">${esc(res.method)}</span>` : "";
+  status.innerHTML = `✓ Listo${tag} · ${chars.toLocaleString("es")} caracteres`;
+
+  const actions = item.card.querySelector(".file-actions");
+  actions.classList.remove("hidden");
+  actions.innerHTML = `
+    <button class="btn primary act-dl">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+      Descargar ${esc(res.out)}
+    </button>
+    <button class="btn act-copy">Copiar texto</button>
+    <button class="btn act-prev">Ver vista previa</button>`;
+
+  const pre = item.card.querySelector(".preview pre");
+  pre.textContent = res.markdown || "(vacío)";
+
+  actions.querySelector(".act-dl").onclick = () => downloadMd(res.out, res.markdown);
+  actions.querySelector(".act-copy").onclick = (e) => {
+    navigator.clipboard.writeText(res.markdown || "");
+    const b = e.currentTarget; const t = b.textContent; b.textContent = "¡Copiado!";
+    setTimeout(() => b.textContent = t, 1400);
+  };
+  const prev = item.card.querySelector(".preview");
+  actions.querySelector(".act-prev").onclick = (e) => {
+    prev.classList.toggle("open");
+    e.currentTarget.textContent = prev.classList.contains("open") ? "Ocultar vista previa" : "Ver vista previa";
+  };
+}
+
+function renderError(item, msg) {
+  const status = item.card.querySelector(".file-status");
+  status.className = "file-status err";
+  status.innerHTML = "✕ No se pudo convertir";
+  const actions = item.card.querySelector(".file-actions");
+  actions.classList.remove("hidden");
+  actions.innerHTML = `<div class="err-detail"><strong>Detalle:</strong> ${esc(msg || "error desconocido")}</div>`;
+}
+
+function downloadMd(name, text) {
+  const blob = new Blob([text || ""], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name || "documento.md";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function updateBulk() {
+  const ok = queue.filter(i => i.done);
+  bulk.classList.toggle("show", ok.length > 1);
+}
+
+$("#downloadAll").onclick = async () => {
+  for (const i of queue.filter(x => x.done)) {
+    downloadMd(i.out, i.markdown);
+    await new Promise(r => setTimeout(r, 250));
+  }
+};
+$("#clearAll").onclick = () => { queue = []; results.innerHTML = ""; bulk.classList.remove("show"); };
+
+// ---- Ajustes (Replicate) ----
+const INTRO_OFF = 'Los documentos digitales (Word, Excel, PDF con texto que se puede seleccionar) se convierten <strong>gratis y sin configuración</strong>. Para leer <strong>imágenes y PDFs escaneados</strong>, pega tu <strong>token de Replicate</strong>: usa tus créditos de Replicate y solo se cobra cuando conviertes ese tipo de archivos.';
+const INTRO_ON = '<span class="ok-note">✓ Lectura de imágenes y PDFs escaneados activada</span> (Marker en Replicate). Los documentos digitales se siguen convirtiendo gratis.';
+
+async function loadSettings() {
+  try {
+    const r = await fetch("/api/settings");
+    const d = await r.json();
+    $("#forceOcr").checked = d.force_ocr !== false;
+    if (d.has_token) {
+      $("#repToken").placeholder = "•••••••• (token guardado)";
+      $("#advIntro").innerHTML = INTRO_ON;
+    }
+  } catch (e) {}
+}
+$("#forceOcr").onchange = async () => {
+  await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ force_ocr: $("#forceOcr").checked }) });
+  const m = $("#saveMsg"); m.classList.add("show"); setTimeout(() => m.classList.remove("show"), 1500);
+};
+$("#saveSettings").onclick = async () => {
+  const body = { replicate_token: $("#repToken").value.trim() };
+  await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  $("#repToken").value = "";
+  const m = $("#saveMsg"); m.classList.add("show"); setTimeout(() => m.classList.remove("show"), 1800);
+  loadSettings();
+};
+$("#clearKey").onclick = async () => {
+  await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ replicate_token: "__CLEAR__" }) });
+  $("#repToken").value = ""; $("#repToken").placeholder = "r8_...";
+  $("#advIntro").innerHTML = INTRO_OFF;
+  const m = $("#saveMsg"); m.textContent = "Token eliminado ✓"; m.classList.add("show");
+  setTimeout(() => { m.classList.remove("show"); m.textContent = "Guardado ✓"; }, 1800);
+};
+loadSettings();
+</script>
+</body>
+</html>

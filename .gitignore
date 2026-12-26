@@ -1,0 +1,9 @@
+.venv/
+app/.venv/
+app/config.json
+expedientes_conocidos.txt
+ocr_pdf
+ocr_imagen
+*.pdf
+__pycache__/
+.DS_Store
